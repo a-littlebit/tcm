@@ -1,0 +1,17 @@
+import sys
+import os
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+
+from graphapi import *
+import json
+
+graph = connect()
+
+symptom_types = get_symtom_types(graph)
+# print(symptom_types)
+
+symptoms_0 = get_symptoms_by_type(graph, symptom_types["基础问诊"][0]["id"])
+# print(symptoms_0)
+
+prescription_scores = get_prescription_scores_by_symptoms(graph, [s["id"] for s in symptoms_0])
+print(json.dumps(prescription_scores, indent=2, ensure_ascii=False))

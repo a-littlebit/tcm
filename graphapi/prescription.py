@@ -1,0 +1,37 @@
+from typing import List
+from py2neo import Graph, Node, Relationship, NodeMatcher, RelationshipMatcher
+
+
+def get_prescription_scores_by_symptoms(
+    graph: Graph,
+    symptoms: List[str],
+    skip: int = 0,
+    limit: int = 10
+) -> List[dict]:
+    """
+    根据症状列表获取对应的处方及其匹配分数
+    
+    :param graph: 连接到 Neo4j 的 Graph 对象。
+    :param symptoms: 症状 ID 列表。
+    :param skip: 跳过的结果数量。
+    :param limit: 返回的最大结果数量。
+    :return: 包含处方名称、匹配分数和 ID 的字典列表。
+    """
+    results = graph.run("""
+        MATCH (p:PrescriptionItem)-[:FUNCTIONS]->(s:Symptom)
+        WHERE id(s) IN $symptoms
+        WITH p, collect(id(s)) AS symptom_ids, count(s) AS match_score
+        RETURN p AS prescription, symptom_ids, match_score
+        ORDER BY match_score DESC
+        SKIP $skip LIMIT $limit
+    """, symptoms=symptoms, skip=skip, limit=limit).data()
+    return [
+        {
+            "prescription": dict(record["prescription"]),
+            "symptom_ids": record["symptom_ids"],
+            "match_score": record["match_score"],
+            "match_ratio": record["match_score"] / len(symptoms) if len(symptoms) > 0 else None
+        }
+        for record in results
+    ]
+        

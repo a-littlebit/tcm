@@ -18,16 +18,16 @@ def get_prescription_scores_by_symptoms(
     :return: 包含处方名称、匹配分数和 ID 的字典列表。
     """
     results = graph.run("""
-        MATCH (p:PrescriptionItem)-[:FUNCTIONS]->(s:Symptom)
+        MATCH (p:Prescription)-[:HAS_ITEM]->(pi:PrescriptionItem)-[:FUNCTIONS]->(s:Symptom)
         WHERE id(s) IN $symptoms
-        WITH p, collect(id(s)) AS symptom_ids, count(s) AS match_score
-        RETURN p AS prescription, symptom_ids, match_score
+        WITH pi, p.name as prescription_name, collect(id(s)) AS symptom_ids, count(s) AS match_score
+        RETURN pi AS prescription, prescription_name, symptom_ids, match_score
         ORDER BY match_score DESC
         SKIP $skip LIMIT $limit
     """, symptoms=symptoms, skip=skip, limit=limit).data()
     return [
         {
-            "prescription": dict(record["prescription"]),
+            "prescription": dict(record["prescription"], name=record["prescription_name"]),
             "symptom_ids": record["symptom_ids"],
             "match_score": record["match_score"],
             "match_ratio": record["match_score"] / len(symptoms) if len(symptoms) > 0 else None

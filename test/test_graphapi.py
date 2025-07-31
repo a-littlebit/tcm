@@ -10,6 +10,7 @@ graph = connect()
 symptom_types = get_symtom_types(graph)
 # print(symptom_types)
 
+print('count: ', count_symptoms_by_type(graph, symptom_types["基础问诊"][0]["id"]))
 symptoms_0 = get_symptoms_by_type(graph, symptom_types["基础问诊"][0]["id"])
 # print(symptoms_0)
 

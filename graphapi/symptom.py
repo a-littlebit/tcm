@@ -61,3 +61,23 @@ def get_symptoms_by_type(
         SKIP $skip LIMIT $limit
     """, symptom_type_id=symptom_type_id, skip=skip, limit=limit).data()
     return results
+
+
+def count_symptoms_by_type(
+    graph: Graph,
+    symptom_type_id: str
+) -> int:
+    """
+    计算指定症状类型下的症状数量。
+    
+    :param graph: 连接到 Neo4j 的 Graph 对象。
+    :param symptom_type_id: 症状类型 ID。
+    :return: 症状数量。
+    """
+    result = graph.run("""
+        MATCH (s:Symptom)<-[:INCLUDE_SYMPTOM]-(t:SymptomType)
+        WHERE id(t) = $symptom_type_id
+        RETURN count(s) AS count
+    """, symptom_type_id=symptom_type_id).data()
+    
+    return int(result[0]["count"]) if result else 0

@@ -7,7 +7,7 @@ import json
 
 graph = connect()
 
-symptom_types = get_symtom_types(graph)
+symptom_types = get_symptom_types(graph)
 # print(symptom_types)
 
 print('count: ', count_symptoms_by_type(graph, symptom_types["基础问诊"][0]["id"]))

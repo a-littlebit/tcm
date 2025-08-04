@@ -3,7 +3,7 @@ from typing import List
 
 _symptom_types = None
 
-def get_symtom_types(graph: Graph) -> dict[str, List[dict[str, str]]]:
+def get_symptom_types(graph: Graph) -> dict[str, List[dict[str, str]]]:
     """
     获取所有症状类型及其对应的症状名称列表。
     

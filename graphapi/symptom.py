@@ -1,9 +1,9 @@
 from py2neo import Graph, Node, Relationship, NodeMatcher, RelationshipMatcher
-from typing import List
+from typing import List, Dict, Any, cast
 
 _symptom_types = None
 
-def get_symptom_types(graph: Graph) -> dict[str, List[dict[str, str]]]:
+def get_symptom_types(graph: Graph) -> Dict[str, List[Dict[str, Any]]]:
     """
     获取所有症状类型及其对应的症状名称列表。
     
@@ -45,7 +45,7 @@ def get_symptoms_by_type(
     symptom_type_id: int,
     skip: int | None = None,
     limit: int | None = None
-) -> List[dict]:
+) -> List[Dict[str, Any]]:
     """
     根据症状类型获取对应的症状列表，返回前 limit 个结果。
     
@@ -70,7 +70,7 @@ def get_symptoms_by_type(
 
 def count_symptoms_by_type(
     graph: Graph,
-    symptom_type_id: str
+    symptom_type_id: int
 ) -> int:
     """
     计算指定症状类型下的症状数量。
@@ -85,4 +85,24 @@ def count_symptoms_by_type(
         RETURN count(s) AS count
     """, symptom_type_id=symptom_type_id).data()
     
-    return int(result[0]["count"]) if result else 0
+    return cast(int, result[0]["count"]) if result else 0
+
+
+def get_symptoms_by_ids(
+    graph: Graph,
+    symptom_ids: List[int]
+) -> List[Dict[str, Any]]:
+    """
+    根据症状 ID 列表获取症状详细信息。
+    
+    :param graph: 连接到 Neo4j 的 Graph 对象。
+    :param symptom_ids: 症状 ID 列表。
+    :return: 包含症状名称，别名和 ID 的字典列表。
+    """
+    query = """
+        MATCH (s:Symptom)
+        WHERE id(s) IN $symptom_ids
+        RETURN s.name AS name, id(s) AS id, s.aliases AS aliases
+    """
+    results = graph.run(query, symptom_ids=symptom_ids).data()
+    return results

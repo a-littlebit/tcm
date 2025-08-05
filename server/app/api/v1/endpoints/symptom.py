@@ -11,7 +11,7 @@ router = APIRouter()
 
 class SymptomTypeResponse(BaseModel):
     name: str
-    id: Any
+    id: int
 
 
 class SymptomTypeGroupResponse(RootModel):
@@ -20,7 +20,7 @@ class SymptomTypeGroupResponse(RootModel):
 
 class SymptomResponse(BaseModel):
     name: str
-    id: Any
+    id: int
     aliases: str
 
 

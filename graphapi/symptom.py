@@ -42,9 +42,9 @@ def get_symptom_types(graph: Graph) -> dict[str, List[dict[str, str]]]:
 
 def get_symptoms_by_type(
     graph: Graph,
-    symptom_type_id: str,
-    skip: int = 0,
-    limit: int = 10
+    symptom_type_id: int,
+    skip: int | None = None,
+    limit: int | None = None
 ) -> List[dict]:
     """
     根据症状类型获取对应的症状列表，返回前 limit 个结果。
@@ -53,13 +53,18 @@ def get_symptoms_by_type(
     :param symptom_type: 症状类型名称。
     :return: 包含症状名称，别名和 ID 的字典列表。
     """
-    results = graph.run("""
+
+    query = """
         MATCH (s:Symptom)<-[:INCLUDE_SYMPTOM]-(t:SymptomType)
         WHERE id(t) = $symptom_type_id
         RETURN s.name AS name, id(s) AS id, s.aliases AS aliases
         ORDER BY s.name
-        SKIP $skip LIMIT $limit
-    """, symptom_type_id=symptom_type_id, skip=skip, limit=limit).data()
+    """
+    if skip is not None:
+        query += " SKIP $skip"
+    if limit is not None:
+        query += " LIMIT $limit"
+    results = graph.run(query, symptom_type_id=symptom_type_id, skip=skip, limit=limit).data()
     return results
 
 

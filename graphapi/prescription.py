@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Dict
 from py2neo import Graph, Node, Relationship, NodeMatcher, RelationshipMatcher
 
 
@@ -7,7 +7,7 @@ def get_prescription_scores_by_symptoms(
     symptoms: List[str],
     skip: int = 0,
     limit: int = 10
-) -> List[dict]:
+) -> List[Dict]:
     """
     根据症状列表获取对应的处方及其匹配分数
     
@@ -19,7 +19,11 @@ def get_prescription_scores_by_symptoms(
     """
     results = graph.run("""
         MATCH (p:Prescription)-[:HAS_ITEM]->(pi:PrescriptionItem)-[:FUNCTIONS]->(s:Symptom)
-        WHERE id(s) IN $symptoms
+        WHERE id(s) IN $symptoms 
+          AND NOT EXISTS {
+            MATCH (pi)-[:CONSIST_OF_HERB]->(h:Herb)<-[:TABOO_WITH]-(otherSymptom:Symptom)
+            WHERE id(otherSymptom) IN $symptoms
+          }
         WITH pi, p.name as prescription_name, collect(id(s)) AS symptom_ids, count(s) AS match_score
         RETURN pi AS prescription, prescription_name, symptom_ids, match_score
         ORDER BY match_score DESC

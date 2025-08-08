@@ -20,6 +20,7 @@ class PrescriptionResponse(BaseModel):
 class PrescriptionRecommendItemResponse(BaseModel):
     prescription: PrescriptionResponse
     match_ratio: float
+    is_taboo: bool
 
 
 class PrescriptionRecommendResponse(RootModel):

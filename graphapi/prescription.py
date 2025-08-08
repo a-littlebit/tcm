@@ -19,13 +19,13 @@ def get_prescription_scores_by_symptoms(
     """
     query = """
         MATCH (p:Prescription)-[:HAS_ITEM]->(pi:PrescriptionItem)-[:FUNCTIONS]->(s:Symptom)
-        WHERE id(s) IN $symptoms 
-          AND NOT EXISTS {
-            MATCH (pi)-[:CONSIST_OF_HERB]->(h:Herb)<-[:TABOO_WITH]-(otherSymptom:Symptom)
-            WHERE id(otherSymptom) IN $symptoms
-          }
-        WITH pi, p.name as prescription_name, collect(id(s)) AS symptom_ids, count(s) AS match_score
-        RETURN pi AS prescription, prescription_name, symptom_ids, match_score
+        WHERE id(s) IN $symptoms
+        WITH pi, p.name as prescription_name, collect(id(s)) AS symptom_ids, count(s) AS match_score,
+            EXISTS {
+                MATCH (pi)-[:CONSIST_OF_HERB]->(h:Herb)<-[:TABOO_WITH]-(otherSymptom:Symptom)
+                WHERE id(otherSymptom) IN $symptoms
+            } AS is_taboo
+        RETURN pi AS prescription, prescription_name, symptom_ids, match_score,is_taboo
         ORDER BY match_score DESC
     """
 
@@ -43,7 +43,9 @@ def get_prescription_scores_by_symptoms(
             "prescription": dict(prescription_node, name=record["prescription_name"]),
             "symptom_ids": record["symptom_ids"],
             "match_score": match_score,
-            "match_ratio": match_score / len(symptoms) if len(symptoms) > 0 else None
+            "match_ratio": match_score / len(symptoms) if len(symptoms) > 0 else None,
+            "is_taboo": record["is_taboo"]
+
         }
         for record in results
         if isinstance((prescription_node := record["prescription"]), Node)

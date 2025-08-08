@@ -31,11 +31,13 @@ def get_prescription_scores_by_symptoms(
     """, symptoms=symptoms, skip=skip, limit=limit).data()
     return [
         {
-            "prescription": dict(record["prescription"], name=record["prescription_name"]),
+            "prescription": dict(prescription_node, name=record["prescription_name"]),
             "symptom_ids": record["symptom_ids"],
-            "match_score": record["match_score"],
-            "match_ratio": record["match_score"] / len(symptoms) if len(symptoms) > 0 else None
+            "match_score": match_score,
+            "match_ratio": match_score / len(symptoms) if len(symptoms) > 0 else None
         }
         for record in results
+        if isinstance((prescription_node := record["prescription"]), Node)
+        if isinstance((match_score := record["match_score"]), int)
     ]
         

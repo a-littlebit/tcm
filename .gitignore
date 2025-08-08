@@ -1,4 +1,4 @@
 **/*.json
 **/*.txt
-
+temp/
 **/__pycache__/

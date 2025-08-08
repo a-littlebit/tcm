@@ -1,4 +1,4 @@
-from typing import List, Dict
+from typing import List, Dict, Any
 from py2neo import Graph, Node, Relationship, NodeMatcher, RelationshipMatcher
 
 
@@ -17,7 +17,7 @@ def get_prescription_scores_by_symptoms(
     :param limit: 返回的最大结果数量。
     :return: 包含处方名称、匹配分数和 ID 的字典列表。
     """
-    results = graph.run("""
+    query = """
         MATCH (p:Prescription)-[:HAS_ITEM]->(pi:PrescriptionItem)-[:FUNCTIONS]->(s:Symptom)
         WHERE id(s) IN $symptoms 
           AND NOT EXISTS {
@@ -27,8 +27,17 @@ def get_prescription_scores_by_symptoms(
         WITH pi, p.name as prescription_name, collect(id(s)) AS symptom_ids, count(s) AS match_score
         RETURN pi AS prescription, prescription_name, symptom_ids, match_score
         ORDER BY match_score DESC
-        SKIP $skip LIMIT $limit
-    """, symptoms=symptoms, skip=skip, limit=limit).data()
+    """
+
+    params: Dict[str, Any] = {"symptoms": symptoms}
+    if skip is not None:
+        query += " SKIP $skip"
+        params["skip"] = skip
+    if limit is not None:
+        query += " LIMIT $limit"
+        params["limit"] = limit
+
+    results = graph.run(query, **params).data()
     return [
         {
             "prescription": dict(prescription_node, name=record["prescription_name"]),

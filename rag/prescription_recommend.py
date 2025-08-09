@@ -1,11 +1,12 @@
 import sys
 import os
+from typing import List
 
 import numpy as np
 import json
 import torch
 from modelscope import AutoTokenizer, AutoModel
-from py2neo import Node
+from py2neo import Node, Graph
 
 if __name__ == '__main__':
     sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
@@ -71,9 +72,9 @@ def get_embedding(input_str):
 
 
 
-def recommend_prescriptions(graph, symptom_ids, input_str, k=5):
+def recommend_prescriptions(graph: Graph, symptom_ids: List[int], input_str: str, k: int=5):
     # 检查输入是否为空
-    if not symptom_ids and not input_str:
+    if not symptom_ids and (not input_str or input_str.strip() == ""):
         raise ValueError("请描述或选择至少一个症状")
 
     # 获取症状相关的处方分数并构建输入字符串
@@ -81,7 +82,7 @@ def recommend_prescriptions(graph, symptom_ids, input_str, k=5):
         prescriptions = get_prescription_scores_by_symptoms(graph, symptom_ids)
         prescriptions = {item['prescription_id']: item for item in prescriptions}
         symptoms = get_symptoms_by_ids(graph, symptom_ids)
-        input_str += ', ' + ', '.join(([item['name'] for item in symptoms if 'name' in item]))
+        input_str = (input_str or '') + ', '.join(([item['name'] for item in symptoms if 'name' in item]))
     else:
         prescriptions = {}
     

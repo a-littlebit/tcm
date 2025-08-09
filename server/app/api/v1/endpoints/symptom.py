@@ -6,6 +6,8 @@ from app.core.db import get_db
 from graphapi.symptom import get_symptom_types, get_symptoms_by_type, count_symptoms_by_type
 from .common import ResponseModel, success, error
 
+from ....util.symptom_search import get_similar_symptoms
+
 router = APIRouter()
 
 
@@ -21,7 +23,7 @@ class SymptomTypeGroupResponse(RootModel):
 class SymptomResponse(BaseModel):
     name: str
     id: int
-    aliases: str
+    aliases: List[str]
 
 
 @router.get("/types", response_model=ResponseModel[SymptomTypeGroupResponse], summary="获取所有症状类型")
@@ -49,3 +51,16 @@ def read_symptoms_by_type_id(
     """
 
     return success(get_symptoms_by_type(db, symptom_type_id))
+
+
+@router.get("/search", response_model=ResponseModel[List[SymptomResponse]], summary="根据症状名称搜索症状")
+def search_symptoms(
+    name: str
+):
+    """
+    根据症状名称搜索症状
+    - 参数: name - 症状名称
+    - 返回: 症状列表，包含名称、ID和别名
+    """
+    return success(get_similar_symptoms(name))
+

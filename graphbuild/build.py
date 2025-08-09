@@ -5,9 +5,8 @@ from py2neo import Graph, Node, Relationship, NodeMatcher
 from typing import List
 
 tqdm_config = {
-    "mininterval": 10,
     "leave": True,
-    "bar_format": "{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}]\n"
+    "bar_format": "{l_bar}{bar}| {n_fmt}/{total_fmt} ({rate_fmt}) [{elapsed}<{remaining}]",
 }
 
 def batch_create_subgraph(
@@ -114,68 +113,71 @@ print('Creating SymptomType and Symptom nodes...')
 
 symptom_type_nodes = []
 symptom_nodes = []
-symptom_alias_nodes = []
 relationships = []
 
 prescription_nodes_map = {node['id']: node for node in matcher.match("PrescriptionItem")}
 
 # 收集所有节点和关系
-for symptom_type in tqdm(symptoms, desc="Collecting SymptomType and Symptom nodes", **tqdm_config):
+for i, symptom_type in enumerate(symptoms):
+    print(f"Processing symptom type {i+1}/{len(symptoms)}: {symptom_type['prefix']}")
     type_node = Node('SymptomType', **{
         "name": symptom_type['prefix']
     })
     symptom_type_nodes.append(type_node)
 
-    for symptom in tqdm(symptom_type['value'], desc=f"Collecting Symptom nodes of {symptom_type['prefix']}", **tqdm_config):
+    for symptom in tqdm(
+        symptom_type['value'],
+        desc=f"Collecting Symptom nodes of {symptom_type['prefix']} ({i+1}/{len(symptoms)})",
+        **tqdm_config
+    ):
         symptom_node = Node('Symptom', **{
             "name": symptom['name'],
-            "aliases": '，'.join(symptom["aliases"]),
+            "aliases": symptom["aliases"],
         })
         symptom_nodes.append(symptom_node)
         relationships.append(Relationship(type_node, 'INCLUDE_SYMPTOM', symptom_node))
 
-        for alias in symptom['aliases']:
-            alias_node = Node("SymptomAlias", alias=alias)
-            symptom_alias_nodes.append(alias_node)
-            relationships.append(Relationship(alias_node, "ALIAS_FOR_SYMPTOM", symptom_node))
-
-        # 找到每个对应方剂
-        for prescription_id in symptom['matched_medicine']:
-            prescription_node = prescription_nodes_map.get(prescription_id)
-            if prescription_node:
-                relationships.append(Relationship(prescription_node, 'FUNCTIONS', symptom_node))
 
 print('Submitting SymptomType, Symptom, and related nodes and relationships to Neo4j...')
 batch_create_subgraph(
     link,
-    nodes=symptom_type_nodes + symptom_nodes + symptom_alias_nodes,
+    nodes=symptom_type_nodes + symptom_nodes,
     relationships=relationships
 )
+
+# 关联 PrescriptionItem 和 Symptom (如果一个PrescriptionItem的function包含该症状的任何一个alias)
+print('Creating FUNCTIONS relationships between PrescriptionItem and Symptom...')
+link.run("""
+    MATCH (pi:PrescriptionItem), (s:Symptom)
+    WHERE (pi.function CONTAINS s.name OR any(alias IN coalesce(s.aliases, []) WHERE pi.function CONTAINS alias))
+    MERGE (pi)-[:FUNCTIONS]->(s)
+""")
 
 
 print('Creating Herb nodes and relationships...')
 total = len(herbs)
 
 herb_nodes = []
-relationships = []
 
 # 收集所有节点和关系
 for herb in tqdm(herbs, desc="Collecting Herb nodes and relationships", **tqdm_config):
     herb_node = Node('Herb', **{
         "name": herb['name'],
-        'aliases': '，'.join(herb['aliases'])
+        'aliases': herb['aliases']
     })
     herb_nodes.append(herb_node)
 
-    for node in prescription_nodes_map.values():
-        for alias in herb['aliases']:
-            if alias in node['ingredient']:
-                relationships.append(Relationship(node, 'CONSIST_OF_HERB', herb_node))
-                break
-
-print('Submitting Herb nodes and relationships to Neo4j...')
+print('Submitting Herb nodes to Neo4j...')
 batch_create_subgraph(
     link,
-    nodes=herb_nodes,
-    relationships=relationships
+    nodes=herb_nodes
 )
+
+print('Creating relationships between PrescriptionItem and Herb...')
+link.run("""
+    MATCH (pi:PrescriptionItem), (h:Herb)
+    WHERE any(alias IN coalesce(h.aliases, []) WHERE pi.ingredient CONTAINS alias)
+    MERGE (pi)-[:CONSIST_OF_HERB]->(h)
+""")
+
+print('All data has been successfully loaded into Neo4j.')

@@ -1,21 +1,45 @@
-if __name__ == '__main__':
-    import sys
-    import os
-    sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+import sys
+import os
 
 import numpy as np
+import json
 import torch
 from modelscope import AutoTokenizer, AutoModel
-from graphapi import get_prescription_scores_by_symptoms
+from py2neo import Node
+
+if __name__ == '__main__':
+    sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+
+from graphapi import get_symptoms_by_ids, get_prescription_scores_by_symptoms, connect
 
 device = 'cuda:1'
+
+embedding_ratio = 2/3
+graph_ratio = 1 - embedding_ratio
 
 model_name = '/home/tx/hit/embedding/qwenembedding'
 tokenizer = AutoTokenizer.from_pretrained(model_name)
 model = AutoModel.from_pretrained(model_name, torch_dtype=torch.float16).to(device)
 
-def get_topk_similar_ids(embeddings_dict, query_embedding, k=5):
 
+# Cache all prescription items and their embeddings
+file_dir = os.path.dirname(__file__)
+with open(os.path.join(file_dir, 'embeddings.json'), 'r') as f:
+    id_embedding = json.load(f)
+
+
+g = connect()
+res = g.query("""
+    MATCH (p:Prescription)-[:HAS_ITEM]->(pi:PrescriptionItem)
+    RETURN pi as prescription, p.name as name, pi.name as item_name
+""").data()
+id_prescription = {
+    pres_node['id']: dict(pres_node, name=item['name'])
+    for item in res if (pres_node := item['prescription'])
+}
+
+
+def get_topk_similar_ids(embeddings_dict, query_embedding, k):
     ids = list(embeddings_dict.keys())
     embeddings = np.array(list(embeddings_dict.values()), dtype=np.float16)  # shape: (N, 4096)
 
@@ -48,56 +72,49 @@ def get_embedding(input_str):
 
 
 def recommend_prescriptions(graph, symptom_ids, input_str, k=5):
-    # 获取症状相关的处方分数
-    prescriptions = get_prescription_scores_by_symptoms(graph, symptom_ids, limit=100)
-    
-    # 提取处方ID和对应的嵌入向量
-    id_embedding = {
-        item['prescription']['id']: item['prescription']['embedding'] 
-        for item in prescriptions
-    }
+    # 检查输入是否为空
+    if not symptom_ids and not input_str:
+        raise ValueError("请描述或选择至少一个症状")
+
+    # 获取症状相关的处方分数并构建输入字符串
+    if symptom_ids:
+        prescriptions = get_prescription_scores_by_symptoms(graph, symptom_ids)
+        prescriptions = {item['prescription_id']: item for item in prescriptions}
+        symptoms = get_symptoms_by_ids(graph, symptom_ids)
+        input_str += ', ' + ', '.join(([item['name'] for item in symptoms if 'name' in item]))
+    else:
+        prescriptions = {}
     
     # 获取与输入字符串最相似的k个处方ID
     top_prescription_ids = get_topk_similar_ids(
-        id_embedding, get_embedding(input_str), k
+        id_embedding, get_embedding(input_str), len(id_embedding)
     )
     
-    # 处理处方数据，移除嵌入向量
-    prescriptions_without_embeddings = {}
-    for item in prescriptions:
-        prescription_data = {}
-        prescription_id = None
-        
-        for key, value in item.items():
-            if key == 'prescription':
-                # 提取处方ID并排除嵌入向量
-                prescription_id = value['id']
-                filtered_prescription = {
-                    subkey: subvalue 
-                    for subkey, subvalue in value.items() 
-                    if subkey != 'embedding'
-                }
-                prescription_data[key] = filtered_prescription
-            else:
-                prescription_data[key] = value
-        
-        if prescription_id:
-            prescriptions_without_embeddings[prescription_id] = prescription_data
-    
-    # 整理最终结果，添加匹配度
+    # 合并两部分结果
     result = []
-    for prescription_id, similarity_score in top_prescription_ids:
-        prescription_info = prescriptions_without_embeddings.get(prescription_id)
-        if prescription_info:
-            prescription_info['match_ratio'] = float(similarity_score)
-            result.append(prescription_info)
+    for pres_id, sim_score in top_prescription_ids:
+        if pres_id in prescriptions:
+            pres = prescriptions[pres_id]
+            graph_score = pres['match_ratio'] if pres['match_ratio'] is not None else 0
+            taboo = pres['is_taboo']
+        else:
+            graph_score = 0
+            taboo = False
+        result.append({
+            'id': pres_id,
+            'prescription': id_prescription[pres_id],
+            'match_ratio': sim_score * embedding_ratio + graph_score * graph_ratio,
+            'is_taboo': taboo
+        })
+
+
+    result = sorted(result, key=lambda x: x['match_ratio'], reverse=True)[:k]
     
     return result
 
 
 if __name__ == '__main__':
-    from graphapi import get_symptom_types, get_symptoms_by_type, connect
-    import json
+    from graphapi import get_symptom_types, get_symptoms_by_type
 
     g = connect()
     symptom_types = get_symptom_types(g)

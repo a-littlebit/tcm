@@ -34,7 +34,7 @@ all_aliases = get_all_symptom_aliases()
 def generate_embeddings():
     id_embedding = {}
     for alias_id, alias_info in tqdm(all_aliases.items(), desc="Generating embeddings for symptom aliases"):
-        id_embedding[alias_id] = get_embedding(str(alias_info['name'])).cpu().tolist()
+        id_embedding[alias_id] = get_embedding(str(alias_info['name']))#.cpu().tolist()
     return id_embedding
 
 file_dir = os.path.dirname(os.path.abspath(__file__))

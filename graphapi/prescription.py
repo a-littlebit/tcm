@@ -28,7 +28,7 @@ def get_prescription_scores_by_symptoms(
                 MATCH (pi)-[:CONSIST_OF_HERB]->(h:Herb)<-[:TABOO_WITH]-(otherSymptom:Symptom)
                 WHERE id(otherSymptom) IN $symptoms
             } AS is_taboo
-        RETURN id(pi) AS prescription_id, symptom_ids, match_score, is_taboo
+        RETURN pi.id AS prescription_id, symptom_ids, match_score, is_taboo
         ORDER BY match_score DESC
     """
 

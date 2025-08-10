@@ -1,34 +1,38 @@
 import sys
 import os
 from typing import List
+import math
 
-import numpy as np
-import json
+
 import torch
-from modelscope import AutoTokenizer, AutoModel
+import json
 from py2neo import Node, Graph
 
+sys.path.append(os.path.dirname(__file__))
 if __name__ == '__main__':
     sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
 from graphapi import get_symptoms_by_ids, get_prescription_scores_by_symptoms, connect
+from common import device, calc_similarities, get_embedding
+from symtom_match import match_symptoms
 
-device = 'cuda:1'
-
-embedding_ratio = 2/3
+embedding_ratio = 0.5
 graph_ratio = 1 - embedding_ratio
+graph_ratio_k = 10
+def graph_ratio_transform(x: float) -> float:
+    raw_result = (1 - math.exp(-graph_ratio_k * x))
+    normalize_factor = (1 - math.exp(-graph_ratio_k))
+    return raw_result / normalize_factor if normalize_factor != 0 else raw_result
 
-model_name = '/home/tx/hit/embedding/qwenembedding'
-tokenizer = AutoTokenizer.from_pretrained(model_name)
-model = AutoModel.from_pretrained(model_name, torch_dtype=torch.float16).to(device)
 
-
-print("Loading embeddings...")
+print("Loading prescription function embeddings...")
 file_dir = os.path.dirname(__file__)
-with open(os.path.join(file_dir, 'embeddings.json'), 'r') as f:
-    id_embedding = {k: torch.tensor(v, dtype=torch.float16, device=device) for k, v in json.load(f).items()}
+# with open(os.path.join(file_dir, 'embeddings.json'), 'r') as f:
+#     id_embedding = {k: torch.tensor(v, dtype=torch.float16, device=device) for k, v in json.load(f).items()}
+with open(os.path.join(file_dir, 'embeddings.pt'), 'rb') as f:
+    id_embedding = torch.load(f, map_location=device)
 
-print("Embeddings loaded.")
+print(f"{len(id_embedding)} prescription function embeddings loaded.")
 
 
 g = connect()
@@ -41,47 +45,30 @@ id_prescription = {
     for item in res if (pres_node := item['prescription'])
 }
 
-
-def calc_similarities(embeddings_dict, query_embedding):
-    ids = list(embeddings_dict.keys())
-    
-    # 堆叠所有embedding到一个张量 (num_values, 4096)
-    embeddings = torch.stack(list(embeddings_dict.values()), dim=0)
-    if isinstance(query_embedding, list):
-        query_embedding = torch.stack(query_embedding, dim=-1).to(device)
-
-    def normalize(x):
-        return x / torch.norm(x, dim=-1, keepdim=True)
-
-    embeddings_norm = normalize(embeddings)  # (num_values, 4096)
-    query_norm = normalize(query_embedding)  # (4096, num_queries)
-    
-    # 计算相似度: (num_values, 4096) @ (4096, num_queries) -> (num_values, num_queries)
-    similarities = torch.matmul(embeddings_norm, query_norm)
-    
-    return list(zip(ids, similarities.cpu().numpy().tolist()))
-
-
-def get_embedding(input_str):
-    input_tokenized = tokenizer(input_str,return_tensors='pt')
-    out = model(**input_tokenized.to(device))
-    lens = input_tokenized['attention_mask'].squeeze().shape[0]
-    emb = out.last_hidden_state.sum(dim=1) / lens
-    return emb.squeeze().detach()
-
-
-
 def recommend_prescriptions(graph: Graph, symptom_ids: List[int], input_str: str, k: int=5):
     # 检查输入是否为空
     if not symptom_ids and (not input_str or input_str.strip() == ""):
         raise ValueError("请描述或选择至少一个症状")
 
+
+    raw_input_str = input_str or ''
+
     # 获取症状相关的处方分数并构建输入字符串
+    if symptom_ids:
+        symptoms = get_symptoms_by_ids(graph, symptom_ids)
+        input_str = raw_input_str + ', '.join(([item['name'] for item in symptoms if 'name' in item]))
+    else:
+        input_str = raw_input_str
+
+    # 获取与输入字符串最相似的症状ID
+    if raw_input_str.strip() != '':
+        matched_symptoms = match_symptoms(raw_input_str)
+        matched_symptom_ids = matched_symptoms.keys()
+        symptom_ids = list(set(symptom_ids) | set(matched_symptom_ids))
+
     if symptom_ids:
         prescriptions = get_prescription_scores_by_symptoms(graph, symptom_ids)
         prescriptions = {item['prescription_id']: item for item in prescriptions}
-        symptoms = get_symptoms_by_ids(graph, symptom_ids)
-        input_str = (input_str or '') + ', '.join(([item['name'] for item in symptoms if 'name' in item]))
     else:
         prescriptions = {}
     
@@ -103,7 +90,7 @@ def recommend_prescriptions(graph: Graph, symptom_ids: List[int], input_str: str
         result.append({
             'id': pres_id,
             'prescription': id_prescription[pres_id],
-            'match_ratio': sim_score * embedding_ratio + graph_score * graph_ratio,
+            'match_ratio': sim_score * embedding_ratio + graph_ratio_transform(graph_score) * graph_ratio,
             'is_taboo': taboo
         })
 

@@ -153,6 +153,15 @@ link.run("""
     MERGE (pi)-[:FUNCTIONS]->(s)
 """)
 
+print('Creating SymptomAlias nodes and relationships...')
+link.run("""
+    MATCH (s:Symptom)
+    UNWIND s.aliases AS aliasName
+    WITH s, aliasName WHERE aliasName IS NOT NULL AND trim(aliasName) <> ""
+    MERGE (a:SymptomAlias {name: aliasName})
+    MERGE (a)-[:ALIAS_FOR_SYMPTOM]->(s);
+""")
+
 
 print('Creating Herb nodes and relationships...')
 total = len(herbs)

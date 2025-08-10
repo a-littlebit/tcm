@@ -49,9 +49,6 @@ def calc_similarities(embeddings_dict, query_embedding):
     embeddings = torch.stack(list(embeddings_dict.values()), dim=0)
     if isinstance(query_embedding, list):
         query_embedding = torch.stack(query_embedding, dim=-1).to(device)
-        single = False
-    else:
-        single = True
 
     def normalize(x):
         return x / torch.norm(x, dim=-1, keepdim=True)
@@ -61,11 +58,8 @@ def calc_similarities(embeddings_dict, query_embedding):
     
     # 计算相似度: (num_values, 4096) @ (4096, num_queries) -> (num_values, num_queries)
     similarities = torch.matmul(embeddings_norm, query_norm)
-
-    if single:
-        similarities = similarities.unsqueeze(-1)  # (num_values,)
     
-    return list(zip(ids, similarities.cpu().numpy()))
+    return list(zip(ids, similarities.cpu().numpy().tolist()))
 
 
 def get_embedding(input_str):
@@ -121,10 +115,14 @@ def recommend_prescriptions(graph: Graph, symptom_ids: List[int], input_str: str
 
 if __name__ == '__main__':
     from graphapi import get_symptom_types, get_symptoms_by_type
+    import time
 
     g = connect()
     symptom_types = get_symptom_types(g)
     symptoms_0 = get_symptoms_by_type(g, symptom_types['基础问诊'][0]['id'], limit=10)
     symptom_ids = [item['id'] for item in symptoms_0]
+    start_time = time.time()
     res = recommend_prescriptions(g, symptom_ids, "头痛，发烧", k=5)
+    end_time = time.time()
     print(json.dumps(res, ensure_ascii=False, indent=2))
+    print(f"查询耗时: {end_time - start_time:.4f} 秒")

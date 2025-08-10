@@ -4,7 +4,7 @@ from py2neo import Graph, Node, Relationship, NodeMatcher, RelationshipMatcher
 
 def get_prescription_scores_by_symptoms(
     graph: Graph,
-    symptoms: List[str],
+    symptoms: List[int],
     skip: int = 0,
     limit: int = 10
 ) -> List[Dict]:

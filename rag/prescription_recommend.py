@@ -23,10 +23,12 @@ tokenizer = AutoTokenizer.from_pretrained(model_name)
 model = AutoModel.from_pretrained(model_name, torch_dtype=torch.float16).to(device)
 
 
-# Cache all prescription items and their embeddings
+print("Loading embeddings...")
 file_dir = os.path.dirname(__file__)
 with open(os.path.join(file_dir, 'embeddings.json'), 'r') as f:
-    id_embedding = json.load(f)
+    id_embedding = {k: torch.tensor(v, dtype=torch.float16, device=device) for k, v in json.load(f).items()}
+
+print("Embeddings loaded.")
 
 
 g = connect()
@@ -40,27 +42,30 @@ id_prescription = {
 }
 
 
-def get_topk_similar_ids(embeddings_dict, query_embedding, k):
+def calc_similarities(embeddings_dict, query_embedding):
     ids = list(embeddings_dict.keys())
-    embeddings = np.array(list(embeddings_dict.values()), dtype=np.float16)  # shape: (N, 4096)
-
-    query = np.array(query_embedding, dtype=np.float16)
+    
+    # 堆叠所有embedding到一个张量 (num_values, 4096)
+    embeddings = torch.stack(list(embeddings_dict.values()), dim=0)
+    if isinstance(query_embedding, list):
+        query_embedding = torch.stack(query_embedding, dim=-1).to(device)
+        single = False
+    else:
+        single = True
 
     def normalize(x):
-        return x / np.linalg.norm(x, axis=-1, keepdims=True)
+        return x / torch.norm(x, dim=-1, keepdim=True)
 
-    embeddings_norm = normalize(embeddings)
-    query_norm = normalize(query)
-    # print(embeddings_norm.shape,query_norm.shape)
+    embeddings_norm = normalize(embeddings)  # (num_values, 4096)
+    query_norm = normalize(query_embedding)  # (4096, num_queries)
+    
+    # 计算相似度: (num_values, 4096) @ (4096, num_queries) -> (num_values, num_queries)
+    similarities = torch.matmul(embeddings_norm, query_norm)
 
-    similarities = embeddings_norm @ query_norm
-
-    # 取topk
-    topk_idx = np.argsort(similarities)[-k:][::-1]  # 降序
-    topk_ids = [ids[i] for i in topk_idx]
-    topk_scores = similarities[topk_idx]
-
-    return list(zip(topk_ids, topk_scores))
+    if single:
+        similarities = similarities.unsqueeze(-1)  # (num_values,)
+    
+    return list(zip(ids, similarities.cpu().numpy()))
 
 
 def get_embedding(input_str):
@@ -68,7 +73,7 @@ def get_embedding(input_str):
     out = model(**input_tokenized.to(device))
     lens = input_tokenized['attention_mask'].squeeze().shape[0]
     emb = out.last_hidden_state.sum(dim=1) / lens
-    return emb.squeeze().detach().cpu()
+    return emb.squeeze().detach()
 
 
 
@@ -87,8 +92,8 @@ def recommend_prescriptions(graph: Graph, symptom_ids: List[int], input_str: str
         prescriptions = {}
     
     # 获取与输入字符串最相似的k个处方ID
-    top_prescription_ids = get_topk_similar_ids(
-        id_embedding, get_embedding(input_str), len(id_embedding)
+    top_prescription_ids = calc_similarities(
+        id_embedding, get_embedding(input_str)
     )
     
     # 合并两部分结果
@@ -123,4 +128,3 @@ if __name__ == '__main__':
     symptom_ids = [item['id'] for item in symptoms_0]
     res = recommend_prescriptions(g, symptom_ids, "头痛，发烧", k=5)
     print(json.dumps(res, ensure_ascii=False, indent=2))
-

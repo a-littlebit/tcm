@@ -16,6 +16,9 @@ from graphapi import get_symptoms_by_ids, get_prescription_scores_by_symptoms, c
 from common import device, calc_similarities, get_embedding
 from symtom_match import match_symptoms
 
+def datapath(path):
+    return os.path.join(os.path.dirname(__file__), '../data', path)
+
 embedding_ratio = 0.5
 graph_ratio = 1 - embedding_ratio
 graph_ratio_k = 10
@@ -26,10 +29,9 @@ def graph_ratio_transform(x: float) -> float:
 
 
 print("Loading prescription function embeddings...")
-file_dir = os.path.dirname(__file__)
-# with open(os.path.join(file_dir, 'embeddings.json'), 'r') as f:
+# with open(datapath('rag/embeddings.json'), 'r') as f:
 #     id_embedding = {k: torch.tensor(v, dtype=torch.float16, device=device) for k, v in json.load(f).items()}
-with open(os.path.join(file_dir, 'embeddings.pt'), 'rb') as f:
+with open(datapath('rag/embeddings.pt'), 'rb') as f:
     id_embedding = torch.load(f, map_location=device)
 
 print(f"{len(id_embedding)} prescription function embeddings loaded.")

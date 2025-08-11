@@ -4,6 +4,12 @@ import json
 from py2neo import Graph, Node, Relationship, NodeMatcher
 from typing import List
 
+def datapath(filename: str) -> str:
+    """
+    获取数据文件的绝对路径
+    """
+    return os.path.join(os.path.dirname(__file__), '../data', filename)
+
 tqdm_config = {
     "leave": True,
     "bar_format": "{l_bar}{bar}| {n_fmt}/{total_fmt} ({rate_fmt}) [{elapsed}<{remaining}]",
@@ -64,13 +70,13 @@ link = Graph(
 print('Connected to Neo4j database: ', link)
 print('Loading data...')
 
-with open('prescriptions.json', 'r', encoding='utf-8') as f:
+with open(datapath('graphbuild/prescriptions.json'), 'r', encoding='utf-8') as f:
     prescriptions : list[dict] = json.load(f)
 
-with open('symptoms.json', 'r', encoding='utf-8') as f:
+with open(datapath('graphbuild/symptoms.json'), 'r', encoding='utf-8') as f:
     symptoms = json.load(f)
 
-with open('herbs.json', 'r', encoding='utf-8') as f:
+with open(datapath('graphbuild/herbs.json'), 'r', encoding='utf-8') as f:
     herbs = json.load(f)
     
 

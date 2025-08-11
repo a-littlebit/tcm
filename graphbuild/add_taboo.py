@@ -1,10 +1,17 @@
 from tqdm import tqdm
+import os
 import json
 from py2neo import Graph, Node, Relationship, NodeMatcher
 
+def datapath(filename: str) -> str:
+    """
+    获取数据文件的绝对路径
+    """
+    return os.path.join(os.path.dirname(__file__), '../data', filename)
+
 
 print("Loading taboo data...")
-with open("taboo.json", "r", encoding="utf-8") as f:
+with open(datapath("graphbuild/taboo.json"), "r", encoding="utf-8") as f:
     data = json.load(f)
 
 

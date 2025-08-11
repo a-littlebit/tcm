@@ -1,3 +1,5 @@
+import os
+import sys
 from typing import Any
 
 import torch
@@ -5,7 +7,7 @@ from modelscope import AutoTokenizer, AutoModel
 
 device = 'cuda:1'
 
-model_name = '/home/tx/hit/embedding/qwenembedding'
+model_name = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../model/embedding/qwenembedding')
 tokenizer = AutoTokenizer.from_pretrained(model_name)
 model = AutoModel.from_pretrained(model_name, torch_dtype=torch.float16).to(device)
 

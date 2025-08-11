@@ -1,7 +1,6 @@
 import os
 import sys
 import json
-from collections import defaultdict
 
 sys.path.append(os.path.dirname(__file__))
 if __name__ == '__main__':
@@ -11,6 +10,9 @@ import torch
 from tqdm import tqdm
 from common import get_embedding, calc_similarities, device
 from graphapi import connect
+
+def datapath(path):
+    return os.path.join(os.path.dirname(__file__), '../data', path)
 
 
 regenerate_embeddings = False
@@ -37,10 +39,9 @@ def generate_embeddings():
         id_embedding[alias_id] = get_embedding(str(alias_info['name']))#.cpu().tolist()
     return id_embedding
 
-file_dir = os.path.dirname(os.path.abspath(__file__))
 
-# embedding_path = os.path.join(file_dir, 'symptom_aliases_embeddings.json')
-embedding_path = os.path.join(file_dir, 'symptom_aliases_embeddings.pt')
+# embedding_path = datapath('rag/symptom_aliases_embeddings.json')
+embedding_path = datapath('rag/symptom_aliases_embeddings.pt')
 if regenerate_embeddings:
     id_embedding = generate_embeddings()
     # with open(embedding_path, 'w') as f:

@@ -2,17 +2,22 @@ import time
 import random
 import string
 from typing import List, Callable, Tuple
+import os
+import sys
+
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from rag.common import get_embedding, calc_similarities, device
+
 from tqdm import tqdm
-
-from rag.prescription_recommend import get_embedding, get_topk_similar_ids
-
+import torch
 from Levenshtein import distance as levenshtein_distance
 from pylcs import lcs
 
 
-def gen_random_embedding(length: int = 4096) -> List[float]:
+def gen_random_embedding(length: int = 4096) -> torch.Tensor:
     """生成随机的嵌入向量"""
-    return [random.uniform(-1.0, 1.0) for _ in range(length)]
+    return torch.randn(length, device=device).half()
 
 
 class CachedAlgorithm:
@@ -27,12 +32,13 @@ class EmbeddingAlgorithm(CachedAlgorithm):
     def __init__(self, pending: List[str]):
         """使用预训练的嵌入模型初始化算法"""
         self.pending = pending
-        self.embeddings = {i: gen_random_embedding() for i, s in enumerate(tqdm(pending, desc="随机生成嵌入向量"))}  # 由于生成真实嵌入需要时间，这里使用随机向量代替
+        self.embeddings = {i: gen_random_embedding() for i in tqdm(range(len(pending)), desc="随机生成嵌入向量")}  # 由于生成真实嵌入需要时间，这里使用随机向量代替
 
     def get_topk(self, query: str, k: int) -> List[str]:
         """获取与查询字符串最相似的k个字符串"""
         query_embedding = get_embedding(query)
-        similar_topk = get_topk_similar_ids(self.embeddings, query_embedding, k)
+        id_similar = calc_similarities(self.embeddings, query_embedding)
+        similar_topk = sorted(id_similar, key=lambda x: x[1], reverse=True)[:k]
         return [self.pending[i] for i, _ in similar_topk]
 
 

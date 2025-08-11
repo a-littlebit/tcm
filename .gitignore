@@ -1,4 +1,11 @@
+# data files
 **/*.json
 **/*.txt
+**/*.pt
+
+# temporary files
 temp/
 **/__pycache__/
+
+# logs
+**/nohup.out

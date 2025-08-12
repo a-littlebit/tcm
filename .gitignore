@@ -8,5 +8,8 @@ model/
 temp/
 **/__pycache__/
 
+# vscode
+.vscode/
+
 # logs
 **/nohup.out

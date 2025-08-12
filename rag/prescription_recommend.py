@@ -46,7 +46,13 @@ id_prescription = {
     for item in res if (pres_node := item['prescription'])
 }
 
-def recommend_prescriptions(graph: Graph, symptom_ids: List[int], input_str: str, k: int=5):
+def recommend_prescriptions(
+    graph: Graph,
+    symptom_ids: List[int],
+    input_str: str, k: int=5,
+    *,
+    return_symptom_ids: bool = False
+):
     # 检查输入是否为空
     if not symptom_ids and (not input_str or input_str.strip() == ""):
         raise ValueError("请描述或选择至少一个症状")
@@ -97,6 +103,9 @@ def recommend_prescriptions(graph: Graph, symptom_ids: List[int], input_str: str
 
 
     result = sorted(result, key=lambda x: x['match_ratio'], reverse=True)[:k]
+    
+    if return_symptom_ids:
+        return result, symptom_ids
     
     return result
 

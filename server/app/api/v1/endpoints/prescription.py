@@ -69,4 +69,23 @@ def health_suggest_endpoint(
         if isinstance(name := symptom['name'], str)
     ]
     return health_suggest(body.user_input, user_symptoms, body.prescription_ids)
+
+
+class QaRequest(BaseModel):
+    question: str
+
+
+@router.post("/qa", summary="问答接口(测试用)")
+def qa_endpoint(
+    db: Graph = Depends(get_db),
+    body: QaRequest = Body(...)
+):
+    try:
+        recommand_pres, symptom_ids = recommend_prescriptions(db, [], body.question, return_symptom_ids=True)
+        pres_ids = [res['id'] for res in recommand_pres]
+        symptoms = get_symptoms_by_ids(db, symptom_ids)
+        symptom_names = [item['name'] for item in symptoms if 'name' in item]
+        return health_suggest(body.question, symptom_names, pres_ids)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
     

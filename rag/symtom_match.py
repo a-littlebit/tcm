@@ -40,8 +40,8 @@ def generate_embeddings():
     return id_embedding
 
 
-# embedding_path = datapath('rag/symptom_aliases_embeddings.json')
-embedding_path = datapath('rag/symptom_aliases_embeddings.pt')
+# embedding_path = os.path.abspath(datapath('rag/symptom_aliases_embeddings.json'))
+embedding_path = os.path.abspath(datapath('rag/symptom_aliases_embeddings.pt'))
 if regenerate_embeddings:
     id_embedding = generate_embeddings()
     # with open(embedding_path, 'w') as f:
@@ -49,7 +49,7 @@ if regenerate_embeddings:
     with open(embedding_path, 'wb') as f:
         torch.save(id_embedding, f)
 else:
-    print(f"Loading symptom alias embeddings from {embedding_path}")
+    print(f"Loading symptom alias embeddings from '{embedding_path}'")
     # with open(embedding_path, 'r') as f:
     #     id_embedding = json.load(f)
     # 

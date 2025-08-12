@@ -34,7 +34,7 @@ print("Loading prescription function embeddings...")
 with open(datapath('rag/embeddings.pt'), 'rb') as f:
     id_embedding = torch.load(f, map_location=device)
 
-print(f"{len(id_embedding)} prescription function embeddings loaded.")
+print(f"Loaded {len(id_embedding)} prescription function embeddings.")
 
 
 g = connect()

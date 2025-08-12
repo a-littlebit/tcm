@@ -2,35 +2,7 @@ from py2neo import Node, Relationship
 from typing import List, Dict, Any, Optional
 import colorsys
 import json
-from types import FunctionType
 
-def is_json_serializable(obj: Any) -> bool:
-    """检查对象是否可JSON序列化"""
-    try:
-        json.dumps(obj)
-        return True
-    except (TypeError, OverflowError):
-        return False
-
-def convert_to_json_serializable(obj: Any) -> Any:
-    """将对象转换为JSON可序列化的类型"""
-    # 如果是函数，直接移除
-    if isinstance(obj, FunctionType):
-        return None
-    
-    # 如果是字典，递归处理
-    if isinstance(obj, dict):
-        return {k: convert_to_json_serializable(v) for k, v in obj.items() if v is not None}
-    
-    # 如果是列表或元组，递归处理
-    if isinstance(obj, (list, tuple)):
-        return [convert_to_json_serializable(item) for item in obj]
-    
-    # 检查是否可序列化，不可则转换为字符串
-    if not is_json_serializable(obj):
-        return str(obj)
-    
-    return obj
 
 def vis_format(
     nodes: List[Node],
@@ -58,7 +30,7 @@ def vis_format(
     """
     # 初始化样式 - 确保基础样式可序列化
     default_node_style = {
-        "shape": "box",
+        "shape": "circle",
         "size": 30,
         "font": {"size": 14},
         "color": {
@@ -73,16 +45,14 @@ def vis_format(
         "color": "#666"
     }
     
-    # 合并并过滤用户自定义样式
+    # 合并用户自定义样式
     if node_style:
-        filtered_node_style = convert_to_json_serializable(node_style)
-        if isinstance(filtered_node_style, dict):
-            default_node_style.update(filtered_node_style)
+        if isinstance(node_style, dict):
+            default_node_style.update(node_style)
     
     if edge_style:
-        filtered_edge_style = convert_to_json_serializable(edge_style)
-        if isinstance(filtered_edge_style, dict):
-            default_edge_style.update(filtered_edge_style)
+        if isinstance(edge_style, dict):
+            default_edge_style.update(edge_style)
     
     # 收集所有独特的节点标签
     all_labels = set()
@@ -108,9 +78,8 @@ def vis_format(
     
     # 应用预定义的颜色
     if predefined_label_colors:
-        safe_colors = convert_to_json_serializable(predefined_label_colors)
-        if isinstance(safe_colors, dict):
-            for label, color in safe_colors.items():
+        if isinstance(predefined_label_colors, dict):
+            for label, color in predefined_label_colors.items():
                 if label in label_color_map:
                     label_color_map[label] = color
     
@@ -135,18 +104,14 @@ def vis_format(
             display_text = f"{primary_label}: {node_id}"
         
         # 处理节点属性
-        properties = {}
-        for k, v in dict(node).items():
-            safe_value = convert_to_json_serializable(v)
-            if safe_value is not None:
-                properties[k] = safe_value
+        properties = dict(node)
         
         # 创建节点样式
         node_color = default_node_style["color"].copy()
         node_color["background"] = label_color_map.get(primary_label, "#cccccc")
         
         # 构建节点对象并确保可序列化
-        vis_node = convert_to_json_serializable({
+        vis_node = {
             "id": node_id,
             "label": display_text,
             "title": f"{primary_label}\n" + "\n".join([f"{k}: {v}" for k, v in properties.items()]),
@@ -155,7 +120,7 @@ def vis_format(
             "size": default_node_style["size"],
             "font": default_node_style["font"],
             "color": node_color
-        })
+        }
         
         if vis_node:
             vis_nodes.append(vis_node)
@@ -168,32 +133,28 @@ def vis_format(
         
         if start_id in node_id_map and end_id in node_id_map:
             # 处理关系属性
-            rel_properties = {}
-            for k, v in dict(rel).items():
-                safe_value = convert_to_json_serializable(v)
-                if safe_value is not None:
-                    rel_properties[k] = safe_value
+            rel_properties = dict(rel)
             
             # 构建边对象并确保可序列化
-            vis_edge = convert_to_json_serializable({
+            vis_edge = {
                 "id": rel.identity,
                 "from": start_id,
                 "to": end_id,
-                "label": rel.type,
+                "label": type(rel).__name__,
                 "width": default_edge_style["width"],
                 "font": default_edge_style["font"],
                 "color": default_edge_style["color"],
                 "title": "\n".join([f"{k}: {v}" for k, v in rel_properties.items()])
-            })
+            }
             
             if vis_edge:
                 vis_edges.append(vis_edge)
     
     # 最终检查并转换整个结果
-    result = convert_to_json_serializable({
+    result = {
         "nodes": vis_nodes,
         "edges": vis_edges
-    })
+    }
     
     return result if result else {"nodes": [], "edges": []}
 

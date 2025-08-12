@@ -23,7 +23,7 @@ def get_prescription_scores_by_symptoms(
     query = """
         MATCH (pi:PrescriptionItem)-[:FUNCTIONS]->(s:Symptom)
         WHERE id(s) IN $symptoms
-        WITH pi, collect(id(s)) AS symptom_ids, count(s) AS match_score,
+        WITH pi, collect(s.id) AS symptom_ids, count(s) AS match_score,
             EXISTS {
                 MATCH (pi)-[:CONSIST_OF_HERB]->(h:Herb)<-[:TABOO_WITH]-(otherSymptom:Symptom)
                 WHERE id(otherSymptom) IN $symptoms

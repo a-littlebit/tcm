@@ -36,7 +36,6 @@ with open(datapath('rag/embeddings.pt'), 'rb') as f:
 
 print(f"Loaded {len(id_embedding)} prescription function embeddings.")
 
-
 g = connect()
 res = g.query("""
     MATCH (p:Prescription)-[:HAS_ITEM]->(pi:PrescriptionItem)
@@ -58,7 +57,7 @@ def recommend_prescriptions(graph: Graph, symptom_ids: List[int], input_str: str
     # 获取症状相关的处方分数并构建输入字符串
     if symptom_ids:
         symptoms = get_symptoms_by_ids(graph, symptom_ids)
-        input_str = raw_input_str + ', '.join(([item['name'] for item in symptoms if 'name' in item]))
+        input_str = raw_input_str + '\n' + ', '.join(([item['name'] for item in symptoms if 'name' in item]))
     else:
         input_str = raw_input_str
 
@@ -100,6 +99,7 @@ def recommend_prescriptions(graph: Graph, symptom_ids: List[int], input_str: str
     result = sorted(result, key=lambda x: x['match_ratio'], reverse=True)[:k]
     
     return result
+
 
 
 if __name__ == '__main__':

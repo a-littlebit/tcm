@@ -4,6 +4,8 @@ from py2neo import Graph
 from pydantic import BaseModel, RootModel
 from app.core.db import get_db
 from rag.prescription_recommend import recommend_prescriptions
+from rag.chat2 import health_suggest
+from graphapi import get_symptoms_by_ids
 from .common import ResponseModel, success, error
 
 router = APIRouter()
@@ -49,3 +51,22 @@ def recommend_prescriptions_endpoint(
         raise HTTPException(status_code=400, detail=str(ve))
     
     return success(recommendations)
+
+
+class HealthSuggestRequest(BaseModel):
+    user_input: str
+    user_symptoms: List[int]
+    prescription_ids: List[str]
+
+
+@router.post("/health-suggest", summary="根据推荐结果获取健康建议")
+def health_suggest_endpoint(
+    db: Graph = Depends(get_db),
+    body: HealthSuggestRequest = Body(...)
+):
+    user_symptoms = [
+        name for symptom in get_symptoms_by_ids(db, body.user_symptoms)
+        if isinstance(name := symptom['name'], str)
+    ]
+    return health_suggest(body.user_input, user_symptoms, body.prescription_ids)
+    

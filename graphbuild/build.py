@@ -139,6 +139,7 @@ for i, symptom_type in enumerate(symptoms):
         symptom_node = Node('Symptom', **{
             "name": symptom['name'],
             "aliases": symptom["aliases"],
+            "id": symptom["id"]
         })
         symptom_nodes.append(symptom_node)
         relationships.append(Relationship(type_node, 'INCLUDE_SYMPTOM', symptom_node))

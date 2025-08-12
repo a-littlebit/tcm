@@ -57,7 +57,7 @@ def get_symptoms_by_type(
     query = """
         MATCH (s:Symptom)<-[:INCLUDE_SYMPTOM]-(t:SymptomType)
         WHERE id(t) = $symptom_type_id
-        RETURN s.name AS name, id(s) AS id, s.aliases AS aliases
+        RETURN s.name AS name, s.id AS id, s.aliases AS aliases
         ORDER BY s.name
     """
     if skip is not None:
@@ -101,7 +101,7 @@ def get_symptoms_by_ids(
     """
     query = """
         MATCH (s:Symptom)
-        WHERE id(s) IN $symptom_ids
+        WHERE s.id IN $symptom_ids
         RETURN s.name AS name, id(s) AS id, s.aliases AS aliases
     """
     results = graph.run(query, symptom_ids=symptom_ids).data()

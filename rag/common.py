@@ -5,12 +5,10 @@ from typing import Any
 import torch
 from modelscope import AutoTokenizer, AutoModel
 
-device = 'cuda:1'
-
 model_name = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../model/embedding/qwenembedding')
 tokenizer = AutoTokenizer.from_pretrained(model_name)
-model = AutoModel.from_pretrained(model_name, torch_dtype=torch.float16).to(device)
-
+model = AutoModel.from_pretrained(model_name, torch_dtype=torch.float16, device_map="auto")
+device = model.device
 
 def calc_similarities(
     embeddings_dict: dict[Any, torch.Tensor],

@@ -24,7 +24,7 @@ g = connect()
 def get_all_symptom_aliases():
     res = g.query("""
         MATCH (s:Symptom)<-[:ALIAS_FOR_SYMPTOM]-(a:SymptomAlias)
-        RETURN id(a) as id, a.name as name, id(s) as symptom_id, s.name as primary_name
+        RETURN id(a) as id, a.name as name, s.id as symptom_id, s.name as primary_name
     """).data()
     return {
         item['id']: dict(item)

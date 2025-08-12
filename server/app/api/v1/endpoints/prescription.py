@@ -81,11 +81,9 @@ def qa_endpoint(
     body: QaRequest = Body(...)
 ):
     try:
-        recommand_pres, symptom_ids = recommend_prescriptions(db, [], body.question, return_symptom_ids=True)
+        recommand_pres = recommend_prescriptions(db, [], body.question)
         pres_ids = [res['id'] for res in recommand_pres]
-        symptoms = get_symptoms_by_ids(db, symptom_ids)
-        symptom_names = [item['name'] for item in symptoms if 'name' in item]
-        return health_suggest(body.question, symptom_names, pres_ids)
+        return health_suggest(body.question, [], pres_ids)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
     

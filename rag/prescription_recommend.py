@@ -49,9 +49,7 @@ id_prescription = {
 def recommend_prescriptions(
     graph: Graph,
     symptom_ids: List[int],
-    input_str: str, k: int=5,
-    *,
-    return_symptom_ids: bool = False
+    input_str: str, k: int=5
 ):
     # 检查输入是否为空
     if not symptom_ids and (not input_str or input_str.strip() == ""):
@@ -103,9 +101,6 @@ def recommend_prescriptions(
 
 
     result = sorted(result, key=lambda x: x['match_ratio'], reverse=True)[:k]
-    
-    if return_symptom_ids:
-        return result, symptom_ids
     
     return result
 

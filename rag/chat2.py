@@ -36,13 +36,13 @@ print("加载完成(chat2)")
 
 def health_suggest(user_input: str, user_symptoms: list[str] | None, pres_ids: list[str]) -> StreamingResponse:
     if user_symptoms:
-        user_input = user_input + '\n' + ','.join(user_symptoms)
+        user_symptoms_str = str(user_symptoms)
+    else:
+        user_symptoms_str = '暂无'
 
-    pres_info = []
-    for i in pres_ids:
-        pres_info.append(prescription_recommend.id_prescription[i])
-        
-    query = f"""
+    if pres_ids:
+        pres_info = [prescription_recommend.id_prescription[i] for i in pres_ids]
+        query = f"""
 你是一名经验丰富的中医医生，擅长结合处方与病情为病人提供详细的健康建议。
 请根据以下推荐的药方，针对用户描述的症状，提供以下内容，不要生成无关语句：
 1. 药方对应的主要功效与作用。
@@ -53,11 +53,31 @@ def health_suggest(user_input: str, user_symptoms: list[str] | None, pres_ids: l
 推荐药方：
 <<<<{str(pres_info)}>>>>
 
-用户症状：
+用户症状描述：
 <<<{user_input}>>>
+
+用户症状识别结果：
+<<<{user_symptoms_str}>>>
 
 请用专业、易懂的语言给出建议。
 """
+    else:
+        query = f"""
+你是一名经验丰富的中医医生，擅长通过病情为病人提供详细的健康建议。
+针对用户描述的症状，提供以下内容，不要生成无关语句：
+1. 建议的生活方式调整（作息、饮食、运动）。
+2. 如有必要，提示病人何时应当去医院复诊。
+
+如果用户输入不涉及症状，则正常聊天即可
+用户输入：
+<<<{user_input}>>>
+
+用户症状识别结果：
+<<<{user_symptoms_str}>>>
+
+请用专业、易懂的语言给出建议。
+"""
+    
 
     print('health prompt: ', query)
 
@@ -76,7 +96,8 @@ def health_suggest(user_input: str, user_symptoms: list[str] | None, pres_ids: l
     thread = threading.Thread(target=model.generate, kwargs=generation_kwargs)
     thread.start()
 
-    return StreamingResponse(streamer, media_type="text/event-stream")
+    return StreamingResponse(streamer, media_type="text/plain")
+
 
 app = FastAPI()
 

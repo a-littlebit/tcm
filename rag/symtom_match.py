@@ -9,7 +9,7 @@ if __name__ == '__main__':
 import torch
 from tqdm import tqdm
 from common import get_embedding, calc_similarities, device
-from graphapi import connect
+from graphapi import connect, get_symptoms_by_ids
 
 def datapath(path):
     return os.path.join(os.path.dirname(__file__), '../data', path)
@@ -73,6 +73,29 @@ def match_symptoms(user_input: str, threshold: float | None = 0.70) -> dict[int,
             id_similarities[symptom_id] = sim_score
 
     return id_similarities
+
+
+def get_matched_symptoms(inputs: list[str] | str, threshold: float = 0.90) -> list[dict]:
+    if isinstance(inputs, str):
+        inputs = [inputs]
+    
+    if inputs is None or len(inputs) == 0:
+        return []
+
+    input_embeddings = [get_embedding(x) for x in inputs]
+    similar_ids = calc_similarities(id_embedding, input_embeddings)
+
+    matched_ids = set()
+
+    for alias_id, sim_score_list in similar_ids:
+        if type(sim_score_list) != list or any(not isinstance(x, float) for x in sim_score_list):
+            continue
+
+        if any(sim_score >= threshold for sim_score in sim_score_list):
+            symptom_id = all_aliases[alias_id]['symptom_id']
+            matched_ids.add(symptom_id)
+
+    return get_symptoms_by_ids(g, list(matched_ids))
             
 
 

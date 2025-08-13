@@ -1,9 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException, Body
+from fastapi import APIRouter, Depends, HTTPException, Body, Form, File, UploadFile
+import io
+import threading
 from typing import List, Dict, Any
 from py2neo import Graph
 from pydantic import BaseModel, RootModel
 from app.core.db import get_db
 from rag.prescription_recommend import recommend_prescriptions
+from rag.tongue import predict_image_labels as predict_tongue_labels
+from rag.symtom_match import get_matched_symptoms
 from rag.chat2 import health_suggest
 from graphapi import get_symptoms_by_ids
 from .common import ResponseModel, success, error
@@ -70,20 +74,42 @@ def health_suggest_endpoint(
     ]
     return health_suggest(body.user_input, user_symptoms, body.prescription_ids)
 
+test_lock = threading.Lock()
 
-class QaRequest(BaseModel):
-    question: str
-
-
-@router.post("/qa", summary="问答接口(测试用)")
-def qa_endpoint(
+@router.post("/qa", summary="问答接口(测试用)", include_in_schema=True)
+async def qa_endpoint(
     db: Graph = Depends(get_db),
-    body: QaRequest = Body(...)
+    question: str = Form(...),
+    tongue: UploadFile = File(None)
 ):
+    global test_lock
+    
+    # 限制同时只允许一个测试请求
+    if not test_lock.acquire(blocking=False):
+        raise HTTPException(status_code=400, detail="接口正在处理其它测试请求，请稍后再试")
+    # 限制图片大小不超过5MB
+    if tongue and (not tongue.size or tongue.size > 5 * 1024 * 1024):
+        raise HTTPException(status_code=400, detail="图片大小不能超过5MB")
+
     try:
-        recommand_pres = recommend_prescriptions(db, [], body.question)
+        if tongue:
+            if not tongue.content_type or not tongue.content_type.startswith('image/'):
+                raise HTTPException(status_code=400, detail="请上传图片文件")
+            content = await tongue.read()
+            buffer = io.BytesIO(content)
+            labels = predict_tongue_labels(buffer)
+            symptoms = get_matched_symptoms(labels)
+            symptom_names = [symptom['name'] for symptom in symptoms]
+        else:
+            symptom_names = []
+
+        recommand_pres = recommend_prescriptions(db, symptom_names, question)
         pres_ids = [res['id'] for res in recommand_pres]
-        return health_suggest(body.question, [], pres_ids)
+        return health_suggest(question, symptom_names, pres_ids)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail='发送未知错误，请稍后重试。')
+    finally:
+        test_lock.release()
     

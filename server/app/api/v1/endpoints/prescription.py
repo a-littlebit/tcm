@@ -104,6 +104,23 @@ def chat_endpoint(
     )
 
 
+class FillRecordRequest(BaseModel):
+    user_input: str
+    user_symptoms: list[str]
+
+
+@router.post('/record/fill', summary="填写病历")
+def fill_record_endpoint(
+    body: FillRecordRequest = Body(...)
+):
+    return success(health_model_generate(
+        MODE_MED_RECORD,
+        None,
+        body.user_input,
+        body.user_symptoms
+    ))
+
+
 test_lock = threading.Lock()
 
 @router.post("/qa", summary="问答接口(测试用)", include_in_schema=True)

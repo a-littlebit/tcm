@@ -46,12 +46,12 @@ def dispatch_gpu(reason: str) -> torch.device:
     
     return best_device
 
-
+print("加载embedding model")
 model_name = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../model/embedding/qwenembedding')
 tokenizer = AutoTokenizer.from_pretrained(model_name)
 model = AutoModel.from_pretrained(model_name, torch_dtype=torch.float16, device_map="auto")
 device = model.device
-
+print("embedding model加载完毕")
 def calc_similarities(
     embeddings_dict: dict[Any, torch.Tensor],
     query_embedding: torch.Tensor | list[torch.Tensor]

@@ -44,7 +44,7 @@ def health_model_generate(
     history_chat: List[Dict[str, str]] | None,
     user_input: str,
     user_symptoms: list[str] | None,
-    pres_ids: list[str],
+    pres_ids: list[str] | None = None,
     user_symptoms_description: str = "无"
 ) -> StreamingResponse:
     '''
@@ -118,9 +118,10 @@ def health_model_generate(
 主诉：...
 现病史：...
 诊断：...
-医嘱建议：... 只需输出饮食作息等需规范的地方
+医嘱建议：... (只需输出饮食作息等需规范的地方)
 
-患者症状：{user_input},
+患者症状描述：{user_input},
+患者症状定性结果：{str(user_symptoms)},
 """
         messages = [{"role": "user", "content": prompt}]
 

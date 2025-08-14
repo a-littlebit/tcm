@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Body, Form, File, UploadFile
+from fastapi.responses import StreamingResponse
 import io
 import threading
 from typing import List, Dict, Any
@@ -8,7 +9,7 @@ from app.core.db import get_db
 from rag.prescription_recommend import recommend_prescriptions
 from rag.tongue import predict_image_labels as predict_tongue_labels
 from rag.symtom_match import get_matched_symptoms
-from rag.chat2 import health_suggest
+from rag.chat2 import health_model_generate, MODE_CHAT, MODE_HEALTH_SUGGEST, MODE_MED_RECORD
 from graphapi import get_symptoms_by_ids
 from .common import ResponseModel, success, error
 
@@ -72,7 +73,36 @@ def health_suggest_endpoint(
         name for symptom in get_symptoms_by_ids(db, body.user_symptoms)
         if isinstance(name := symptom['name'], str)
     ]
-    return health_suggest(body.user_input, user_symptoms, body.prescription_ids)
+    return health_model_generate(
+        MODE_HEALTH_SUGGEST,
+        None,
+        body.user_input,
+        user_symptoms,
+        body.prescription_ids
+    )
+
+
+class ChatRequest(BaseModel):
+    user_desc: str
+    user_symptoms: list[str]
+    prescription_ids: list[str]
+    context: list[dict[str, Any]]
+    query: str
+
+
+@router.post("/chat", summary="聊天接口")
+def chat_endpoint(
+    body: ChatRequest = Body(...)
+) -> StreamingResponse:
+    return health_model_generate(
+        MODE_CHAT,
+        body.context,
+        body.query,
+        body.user_symptoms,
+        body.prescription_ids,
+        body.user_desc
+    )
+
 
 test_lock = threading.Lock()
 
@@ -105,7 +135,8 @@ async def qa_endpoint(
 
         recommand_pres = recommend_prescriptions(db, symptom_names, question)
         pres_ids = [res['id'] for res in recommand_pres]
-        return health_suggest(question, symptom_names, pres_ids)
+
+        return health_model_generate(MODE_HEALTH_SUGGEST, None, question, symptom_names, pres_ids)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:

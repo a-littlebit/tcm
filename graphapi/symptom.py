@@ -106,3 +106,23 @@ def get_symptoms_by_ids(
     """
     results = graph.run(query, symptom_ids=symptom_ids).data()
     return results
+
+
+def get_symptoms_by_names(
+    graph: Graph,
+    symptom_names: List[str]
+) -> List[Dict[str, Any]]:
+    """
+    根据症状名称列表获取症状详细信息。
+    
+    :param graph: 连接到 Neo4j 的 Graph 对象。
+    :param symptom_names: 症状名称列表。
+    :return: 包含症状名称，别名和 ID 的字典列表。
+    """
+    query = """
+        MATCH (s:Symptom)
+        WHERE s.name IN $symptom_names
+        RETURN s.name AS name, id(s) AS id, s.aliases AS aliases
+    """
+    results = graph.run(query, symptom_names=symptom_names).data()
+    return results

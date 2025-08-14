@@ -5,8 +5,7 @@ from py2neo import Graph
 from pydantic import BaseModel, RootModel
 from app.core.db import get_db
 from graphapi.symptom import get_symptom_types, get_symptoms_by_type, count_symptoms_by_type
-from rag.tongue import predict_image_labels as predict_tongue_labels
-from rag.symtom_match import get_matched_symptoms
+from rag.tongue import predict_image_labels as predict_tongue_labels, get_symptoms_by_tongue_labels
 from .common import ResponseModel, success, error
 
 from app.util.symptom_search import get_similar_symptoms
@@ -70,19 +69,20 @@ def search_symptoms(
 
 @router.post("/tongue/recognize", response_model=ResponseModel[List[SymptomResponse]], summary="舌象识别症状")
 async def recognize_symptoms_tongue(
+    graph: Graph = Depends(get_db),
     file: UploadFile = File(...)
 ):
     """
     舌象识别症状
     - 参数: file - 舌象图片文件
-    - 返回: 症状ID列表
+    - 返回: 症状列表
     """
     if not file.content_type or not file.content_type.startswith('image/'):
         raise HTTPException(status_code=400, detail="请上传图片文件")
     content = await file.read()
     buffer = io.BytesIO(content)
     labels = predict_tongue_labels(buffer)
-    symptoms = get_matched_symptoms(labels)
+    symptoms = get_symptoms_by_tongue_labels(graph, labels)
 
     return success(symptoms)
 

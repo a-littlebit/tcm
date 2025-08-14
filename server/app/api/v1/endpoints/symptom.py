@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Body
 from typing import List, Dict, Any
 import io
 from py2neo import Graph
 from pydantic import BaseModel, RootModel
 from app.core.db import get_db
 from graphapi.symptom import get_symptom_types, get_symptoms_by_type, count_symptoms_by_type
+from rag.symtom_match import get_matched_symptoms
 from rag.tongue import predict_image_labels as predict_tongue_labels, get_symptoms_by_tongue_labels
 from .common import ResponseModel, success, error
 
@@ -86,3 +87,10 @@ async def recognize_symptoms_tongue(
 
     return success(symptoms)
 
+
+@router.post('/match', response_model=ResponseModel[List[SymptomResponse]], summary="匹配症状")
+async def match_endpoint(
+    inputs: List[str] = Body(...)
+):
+    return success(get_matched_symptoms(inputs))
+    

@@ -4,6 +4,9 @@ data/
 # models
 model/
 
+# web static files
+webstatic/
+
 # temporary files
 temp/
 **/__pycache__/

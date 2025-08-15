@@ -52,4 +52,33 @@ def get_prescription_scores_by_symptoms(
         for record in results
         if isinstance((match_score := record["match_score"]), int)
     ]
+
+
+def get_prescription_symptoms(
+    graph: Graph,
+    prescription_ids: List[str],
+    skip: int | None = None,
+    limit: int | None = None
+):
+    """
+    根据处方ID获取对应的症状列表，返回前 limit 个结果。
+    
+    :param graph: 连接到 Neo4j 的 Graph 对象。
+    :param prescription_id: 处方ID。
+    :return: 包含症状名称，别名和 ID 的字典列表。
+    """
+
+    query = """
+        MATCH (s:Symptom)<-[:FUNCTIONS]-(pi:PrescriptionItem)
+        WHERE pi.id in $prescription_ids
+        WITH DISTINCT s
+        RETURN s.name AS name, s.id AS id, s.aliases AS aliases
+        ORDER BY s.name
+    """
+    if skip is not None:
+        query += " SKIP $skip"
+    if limit is not None:
+        query += " LIMIT $limit"
+    results = graph.run(query, prescription_ids=prescription_ids, skip=skip, limit=limit).data()
+    return results
         

@@ -10,6 +10,7 @@ from rag.tongue import predict_image_labels as predict_tongue_labels, get_sympto
 from .common import ResponseModel, success, error
 
 from app.util.symptom_search import get_similar_symptoms
+from app.util.audio_transcribe import transcribe_audio
 
 router = APIRouter()
 
@@ -93,4 +94,10 @@ async def match_endpoint(
     inputs: List[str] = Body(...)
 ):
     return success(get_matched_symptoms(inputs))
+
+
+@router.post("/transcribe", response_model=ResponseModel[str], summary="语音转文字")
+async def transcribe_audio_endpoint(audio: UploadFile = File(...)):
+    text = await transcribe_audio(audio)
+    return success(text)
     

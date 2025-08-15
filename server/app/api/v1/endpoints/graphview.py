@@ -19,7 +19,7 @@ class GraphResponse(BaseModel):
 @router.get("/view", response_model=ResponseModel[GraphResponse], summary="获取知识图谱预览数据")
 def view_graph(db: Graph = Depends(get_db)):
     explorer = KnowledgeGraphExplorer(db)
-    nodes, relationships = explorer.get_subgraph(depth=100, max_nodes=50)
+    nodes, relationships = explorer.get_subgraph(depth=3, max_nodes=15)
     nodes = list(set(nodes))
     relationships = list(set(relationships))
     
@@ -34,6 +34,14 @@ def view_graph(db: Graph = Depends(get_db)):
             "PrescriptionItem": "id",
             "Herb": "name",
             "SymptomAlias": "name"
+        },
+        predefined_label_colors={
+            "Symptom": "#5CB85C",
+            "SymptomType": "#757575",
+            "Prescription": "#00D1B2",
+            "PrescriptionItem": "#4A90E2",
+            "Herb": "#9013FE",
+            "SymptomAlias": "#F5A623"
         }
     )
 

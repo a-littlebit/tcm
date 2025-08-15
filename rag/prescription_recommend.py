@@ -31,12 +31,14 @@ def graph_ratio_transform(x: float) -> float:
 print("Loading prescription function embeddings...")
 # with open(datapath('rag/embeddings.json'), 'r') as f:
 #     id_embedding = {k: torch.tensor(v, dtype=torch.float16, device=device) for k, v in json.load(f).items()}
+print("加载id_embedding")
 with open(datapath('rag/embeddings.pt'), 'rb') as f:
     id_embedding = torch.load(f, map_location=device)
-
+print("加载id_embedding完毕")
 print(f"Loaded {len(id_embedding)} prescription function embeddings.")
 
 g = connect()
+print("id_prescription")
 res = g.query("""
     MATCH (p:Prescription)-[:HAS_ITEM]->(pi:PrescriptionItem)
     RETURN pi as prescription, p.name as name, pi.name as item_name
@@ -45,7 +47,7 @@ id_prescription = {
     pres_node['id']: dict(pres_node, name=item['name'])
     for item in res if (pres_node := item['prescription'])
 }
-
+print("加载id_prescription完毕")
 def recommend_prescriptions(
     graph: Graph,
     symptom_ids: List[int],

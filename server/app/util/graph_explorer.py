@@ -31,20 +31,27 @@ class KnowledgeGraphExplorer:
         
         # 构建查询，确保语法正确
         query = f"""
-        MATCH (start) WHERE id(start) = {start_node_id}
-        MATCH p = (start)-[*0..{depth}]-(related)
-        WITH nodes(p) AS all_nodes, relationships(p) AS all_rels
-        UNWIND all_nodes AS node
-        UNWIND all_rels AS rel
-        WITH DISTINCT node, rel
-        LIMIT {max_nodes}
-        RETURN collect(DISTINCT node) AS nodes, collect(DISTINCT rel) AS relationships
+            // 首先获取从起点出发的所有相关节点
+            MATCH (start) WHERE id(start) = {start_node_id}
+            MATCH p = (start)-[*0..{depth}]-(related)
+            WITH COLLECT(DISTINCT nodes(p)) AS nodeCollections
+            // 展平节点集合并去重，得到所有相关节点
+            UNWIND nodeCollections AS nc
+            UNWIND nc AS node
+            WITH DISTINCT node AS all_nodes
+            LIMIT {max_nodes}  // 限制节点数量（根据需要调整）
+            // 现在匹配所有两端都在all_nodes中的关系
+            WITH COLLECT(all_nodes) AS nodes_list
+            MATCH (n)-[r]-(m)
+            WHERE n IN nodes_list AND m IN nodes_list
+            RETURN nodes_list AS nodes, COLLECT(DISTINCT r) AS relationships
         """
         
         try:
             result = self.graph.run(query).data()
             
             if not result or not result[0]["nodes"]:
+                print("查询失败，尝试增加深度或扩大节点限制")
                 # 如果第一次查询失败，尝试增加深度或扩大节点限制
                 query = f"""
                 MATCH (start) WHERE id(start) = {start_node_id}

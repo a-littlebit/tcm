@@ -46,7 +46,7 @@ def error(message: str = "Error", status: int = 500) -> ResponseModel[None]:
 router = APIRouter()
 
 
-@router.post("/upload")
+@router.post("/upload", response_model=ResponseModel[str], summary="上传文件")
 async def upload_file(file: UploadFile = File(...)):
     upload_dir = temppath('upload')
     os.makedirs(upload_dir, exist_ok=True)

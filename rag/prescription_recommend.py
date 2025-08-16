@@ -94,17 +94,43 @@ def recommend_prescriptions(
         else:
             graph_score = 0
             taboo = False
+
         result.append({
             'id': pres_id,
             'prescription': id_prescription[pres_id],
-            'match_ratio': sim_score * embedding_ratio + graph_ratio_transform(graph_score) * graph_ratio,
-            'is_taboo': taboo
+            'match_ratio':  get_mix_score(sim_score, graph_score),
+            'is_taboo': taboo,
+            'graph_score':graph_score,
+            'embedding_score': sim_score 
         })
 
 
-    result = sorted(result, key=lambda x: x['match_ratio'], reverse=True)[:k]
-    
-    return result
+    result_all = sorted(result, key=lambda x: x['embedding_score'], reverse=True)
+    result_all_top_k = result_all[:k]
+    gap = result_all_top_k[0]['embedding_score'] - result_all_top_k[-1]['embedding_score']
+
+    if gap < 0.15: gap = 0.15 
+    elif gap > 0.2: gap = 0.2
+        
+    score_dom = result_all_top_k[0]['embedding_score'] - gap
+    worth_result = []
+    for i in result_all:
+        if i['embedding_score'] > score_dom:
+            worth_result.append(i)
+        else: break
+    for i in worth_result:
+        if i['graph_score'] != 0:
+            i['match_ratio'] = get_mix_score(i['embedding_score'], i['graph_score'])
+        else:
+            i['match_ratio'] = i['embedding_score']
+    result_ = sorted(worth_result, key=lambda x: x['match_ratio'], reverse=True)
+    return result_[:k]
+
+
+def get_mix_score(a, b):
+    bonus = (1 - a) * b * 0.45   
+    score = a + bonus
+    return min(score, 0.99)
 
 
 

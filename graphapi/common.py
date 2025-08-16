@@ -3,9 +3,9 @@ from py2neo import Graph, Node, Relationship
 from tqdm import tqdm
 from typing import List
 
-url = 'bolt://localhost:7687'
-username = 'neo4j'
-password = 'neo4j-123456'
+url = os.getenv('NEO4J_URL', 'bolt://localhost:7687')
+username = os.getenv('NEO4J_USER', 'neo4j')
+password = os.getenv('NEO4J_PASSWORD', 'neo4j-123456')
 
 def connect(url=url, username=username, password=password) -> Graph:
     """

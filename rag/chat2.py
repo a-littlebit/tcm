@@ -89,7 +89,7 @@ def health_model_generate(
             history_chat.append({"role": "system", "content": f"目前用户的症状描述：{user_symptoms_description}"})
         history_chat.append({"role":"user","content":user_input})
 
-        return get_res(history_chat,True,800)
+        return get_res(history_chat,True,2048)
         
 
     elif mode ==1:
@@ -105,7 +105,7 @@ def health_model_generate(
 请提供你的建议
 """
         history_chat.append({"role":"user","content":prompt})
-        return get_res(history_chat,False,800)
+        return get_res(history_chat,False,2048)
 
     elif mode == 2:
         prompt = f"""

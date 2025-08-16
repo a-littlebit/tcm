@@ -102,7 +102,7 @@ def get_symptoms_by_ids(
     query = """
         MATCH (s:Symptom)
         WHERE s.id IN $symptom_ids
-        RETURN s.name AS name, id(s) AS id, s.aliases AS aliases
+        RETURN s.name AS name, s.id AS id, s.aliases AS aliases
     """
     results = graph.run(query, symptom_ids=symptom_ids).data()
     return results
@@ -122,7 +122,7 @@ def get_symptoms_by_names(
     query = """
         MATCH (s:Symptom)
         WHERE s.name IN $symptom_names
-        RETURN s.name AS name, id(s) AS id, s.aliases AS aliases
+        RETURN s.name AS name, s.id AS id, s.aliases AS aliases
     """
     results = graph.run(query, symptom_names=symptom_names).data()
     return results

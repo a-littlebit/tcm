@@ -3,7 +3,7 @@ import sys
 from typing import Any
 
 import torch
-from modelscope import AutoTokenizer, AutoModel
+from transformers import AutoTokenizer, AutoModel
 
 
 def dispatch_gpu(reason: str) -> torch.device:
